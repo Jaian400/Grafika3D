@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class GeneratorPodloza : MonoBehaviour
 {
@@ -61,7 +62,77 @@ public class GeneratorPodloza : MonoBehaviour
             wygenerowaneKafelki.Add(kafelek);
         }
 
+        StartCoroutine(PokazIntroPoziomu());
         AktualizujUI();
+    }
+
+    IEnumerator PokazIntroPoziomu()
+    {
+        string sceneName = SceneManager.GetActiveScene().name;
+        const string scenePrefix = "Platform";
+        if (!sceneName.StartsWith(scenePrefix) ||
+            !int.TryParse(sceneName.Substring(scenePrefix.Length), out int levelNumber))
+        {
+            yield break;
+        }
+
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null)
+        {
+            yield break;
+        }
+
+        GameObject bannerObject = new GameObject(
+            "Level Intro Banner",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(TextMeshProUGUI),
+            typeof(Outline));
+        RectTransform bannerRect = bannerObject.GetComponent<RectTransform>();
+        bannerRect.SetParent(canvas.transform, false);
+        bannerRect.anchorMin = new Vector2(0.5f, 0.5f);
+        bannerRect.anchorMax = new Vector2(0.5f, 0.5f);
+        bannerRect.pivot = new Vector2(0.5f, 0.5f);
+        bannerRect.anchoredPosition = Vector2.zero;
+        bannerRect.sizeDelta = new Vector2(900f, 180f);
+        bannerRect.localScale = Vector3.one;
+        bannerRect.SetAsLastSibling();
+
+        TextMeshProUGUI bannerText = bannerObject.GetComponent<TextMeshProUGUI>();
+        if (bannerText.font == null && TMP_Settings.defaultFontAsset != null)
+        {
+            bannerText.font = TMP_Settings.defaultFontAsset;
+        }
+        bannerText.text = "POZIOM " + levelNumber;
+        bannerText.fontSize = 84f;
+        bannerText.fontStyle = FontStyles.Bold;
+        bannerText.alignment = TextAlignmentOptions.Center;
+        bannerText.raycastTarget = false;
+        bannerText.color = new Color(1f, 0.86f, 0.2f, 1f);
+
+        Outline outline = bannerObject.GetComponent<Outline>();
+        outline.effectColor = new Color(0.05f, 0.025f, 0.01f, 0.9f);
+        outline.effectDistance = new Vector2(4f, -4f);
+
+        const float duration = 1.1f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            float progress = elapsed / duration;
+            float jump = Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 2f));
+            bannerRect.anchoredPosition = new Vector2(0f, jump * 48f);
+            bannerRect.localScale = Vector3.one * (1f + jump * 0.12f);
+
+            float alpha = progress < 0.72f
+                ? 1f
+                : Mathf.Lerp(1f, 0f, (progress - 0.72f) / 0.28f);
+            bannerText.color = new Color(1f, 0.86f, 0.2f, alpha);
+
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        Destroy(bannerObject);
     }
 
     void Update()
@@ -97,6 +168,7 @@ public class GeneratorPodloza : MonoBehaviour
                 wygenerowaneKafelki[wygenerowaneKafelki.Count - 1].punktKoncowy.position
                 - kafelek.punktStartowy.localPosition;
 
+            kafelek.RandomizeBackground();
             kafelek.AktywujLosowaPrzeszkode();
             wygenerowaneKafelki.Add(kafelek);
         }

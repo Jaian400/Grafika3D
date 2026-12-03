@@ -126,6 +126,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49a6c5236da320c45b624e3b886feb46, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Asteroid
+  groundExplosionPrefab: {fileID: 100006, guid: 93485fd5fc2ccf2439cb3239186f6382, type: 3}
+  asteroidTrailMaterial: {fileID: 2100000, guid: 5c8ba5bc91b214f4b878b96136b4d1fa, type: 2}
 --- !u!54 &5992051687061973420
 Rigidbody:
   m_ObjectHideFlags: 0

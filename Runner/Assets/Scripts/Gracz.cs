@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 [RequireComponent(typeof(Rigidbody))]
 public class Gracz : MonoBehaviour
@@ -26,6 +27,7 @@ public class Gracz : MonoBehaviour
     bool shieldActive = false;
     float shieldTimer = 0f;
     float cooldownTimer = 0f;
+    ShieldHud shieldHud;
 
     void Start()
     {
@@ -47,11 +49,34 @@ public class Gracz : MonoBehaviour
         {
             shieldObject.SetActive(false);
         }
+
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null)
+        {
+            GameObject canvasObject = new GameObject("Game Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+        }
+
+        shieldHud = GetComponent<ShieldHud>();
+        if (shieldHud == null)
+        {
+            shieldHud = gameObject.AddComponent<ShieldHud>();
+        }
+        shieldHud.Initialize(this, canvas);
     }
 
     void Update()
     {
         UpdateShield();
+        if (shieldHud != null)
+        {
+            shieldHud.Refresh();
+        }
 
         float ruchPoziomy = Input.GetAxis("Horizontal");   
         float ruchPionowy = Input.GetAxis("Vertical");     

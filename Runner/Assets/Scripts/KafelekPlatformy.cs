@@ -8,11 +8,27 @@ public class KafelekPlatformy : MonoBehaviour
     public Transform punktKoncowy;      // Punkt koncowy naszego kafelka -> miejsce polaczenia z nastepnym kafelkiem
     public GameObject[] przeszkody;     // Rozne typy naszych przeszkod ktore zdefinujemy  -> losowo aktywowane
     public bool aktywujPrzeszkody = false;
+    [Range(0f, 1f)]
+    public float szansaAktywacjiPrzeszkody = 0.3f;
+
+    public void RandomizeBackground()
+    {
+        BackgroundGenerator[] generators = GetComponentsInChildren<BackgroundGenerator>(true);
+        foreach (BackgroundGenerator generator in generators)
+        {
+            generator.RandomizeChildren();
+        }
+    }
 
     public void AktywujLosowaPrzeszkode()        //Metoda aktywujaca losowa przeszkode 
     {
         DezaktywujWszystkiePrzeszkody();
         if (!aktywujPrzeszkody || przeszkody == null || przeszkody.Length == 0)
+        {
+            return;
+        }
+
+        if (Random.value >= Mathf.Clamp01(szansaAktywacjiPrzeszkody))
         {
             return;
         }

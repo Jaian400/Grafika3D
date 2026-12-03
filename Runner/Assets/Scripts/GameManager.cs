@@ -24,19 +24,26 @@ public class GameManager : MonoBehaviour
     public float maximumThrowSpeed = 16f;
     public float maximumRandomSideOffset = 1.5f;
 
-    [Header("Alert / Intensity Phases")]
+    [Header("Level")]
     public TextMeshProUGUI alertTextMesh;
-    public float phaseSwitchInterval = 20f;
-    public string[] phaseLabels = { "ALERT: LEVEL 1", "ALERT: LEVEL 2", "ALERT: LEVEL 3" };
     public Color[] phaseColors = { Color.yellow, new Color(1f, 0.5f, 0f), Color.red };
-    public float[] phaseSpawnRateMultipliers = { 1f, 1.35f, 1.75f };
-    public float[] phaseSpeedMultipliers = { 1f, 1.2f, 1.45f };
+    private float[] phaseSpawnRateMultipliers = { 1f, 2.5f, 4.5f };
+    private float[] phaseSpeedMultipliers = { 1f, 1.25f, 1.8f };
+
+    [Header("Uber attack")]
+    public float uberAttackDuration = 5f;
+    public Vector2 uberAttackDelayRange = new Vector2(15f, 30f);
+    public float uberAttackSpawnMultiplier = 2f;
+    public Color uberAttackColor = new Color(1f, 0.15f, 0.05f);
 
     Collider playerCollider;
     Rigidbody playerRigidbody;
     float timeUntilNextSpawn;
     float elapsedPlayTime;
-    int currentPhase = 1;
+    float timeUntilUberAttack;
+    float uberAttackTimeRemaining;
+    int selectedLevel = 1;
+    bool uberAttackActive;
 
     void Start()
     {
@@ -80,11 +87,13 @@ public class GameManager : MonoBehaviour
             randomSideOffset < 0f ||
             difficultyRampDuration <= 0f ||
             difficultyExponent <= 0f ||
-            phaseSwitchInterval <= 0f ||
             minimumSpawnInterval <= 0f || minimumSpawnInterval > spawnInterval ||
             maximumThrowSpeed < throwSpeed ||
             maximumRandomSideOffset < randomSideOffset ||
             distanceAheadRange.y < distanceAheadRange.x ||
+            uberAttackDuration <= 0f ||
+            !IsValidRange(uberAttackDelayRange) || uberAttackDelayRange.x <= 0f ||
+            uberAttackSpawnMultiplier < 1f ||
             !IsValidRange(approachFromRightRange) ||
             !IsValidRange(approachFromBehindRange))
         {
@@ -93,8 +102,10 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        selectedLevel = Mathf.Clamp(PlayerPrefs.GetInt(SManager.SelectedLevelKey, 1), 1, 3);
         timeUntilNextSpawn = spawnInterval;
-        UpdateAlertUI();
+        timeUntilUberAttack = Random.Range(uberAttackDelayRange.x, uberAttackDelayRange.y);
+        UpdateAttackUI();
     }
 
     void Update()
@@ -106,27 +117,61 @@ public class GameManager : MonoBehaviour
         }
 
         elapsedPlayTime += Time.deltaTime;
-        int newPhase = Mathf.Clamp(Mathf.FloorToInt(elapsedPlayTime / phaseSwitchInterval) + 1, 1, 3);
-        if (newPhase != currentPhase)
-        {
-            currentPhase = newPhase;
-            UpdateAlertUI();
-        }
-
+        UpdateUberAttack(Time.deltaTime);
         float linearProgress = Mathf.Clamp01(elapsedPlayTime / difficultyRampDuration);
         float difficulty = Mathf.Pow(linearProgress, difficultyExponent);
         timeUntilNextSpawn -= Time.deltaTime;
         if (timeUntilNextSpawn <= 0f)
         {
             SpawnAsteroid(difficulty);
-            float spawnRateMultiplier = GetPhaseMultiplier(phaseSpawnRateMultipliers, currentPhase);
-            timeUntilNextSpawn = Mathf.Lerp(spawnInterval, minimumSpawnInterval, difficulty) / spawnRateMultiplier;
+            timeUntilNextSpawn = GetCurrentSpawnInterval(difficulty);
         }
+    }
+
+    void UpdateUberAttack(float deltaTime)
+    {
+        if (uberAttackActive)
+        {
+            uberAttackTimeRemaining -= deltaTime;
+            if (uberAttackTimeRemaining <= 0f)
+            {
+                uberAttackActive = false;
+                timeUntilUberAttack = Random.Range(uberAttackDelayRange.x, uberAttackDelayRange.y);
+                float difficulty = Mathf.Pow(Mathf.Clamp01(elapsedPlayTime / difficultyRampDuration), difficultyExponent);
+                timeUntilNextSpawn = Mathf.Min(
+                    timeUntilNextSpawn * uberAttackSpawnMultiplier,
+                    GetCurrentSpawnInterval(difficulty));
+                UpdateAttackUI();
+            }
+
+            return;
+        }
+
+        timeUntilUberAttack -= deltaTime;
+        if (timeUntilUberAttack <= 0f)
+        {
+            uberAttackActive = true;
+            uberAttackTimeRemaining = uberAttackDuration;
+            timeUntilNextSpawn = Mathf.Min(timeUntilNextSpawn, GetCurrentSpawnInterval(
+                Mathf.Pow(Mathf.Clamp01(elapsedPlayTime / difficultyRampDuration), difficultyExponent)));
+            UpdateAttackUI();
+        }
+    }
+
+    float GetCurrentSpawnInterval(float difficulty)
+    {
+        float spawnRateMultiplier = GetPhaseMultiplier(phaseSpawnRateMultipliers, selectedLevel);
+        if (uberAttackActive)
+        {
+            spawnRateMultiplier *= uberAttackSpawnMultiplier;
+        }
+
+        return Mathf.Lerp(spawnInterval, minimumSpawnInterval, difficulty) / spawnRateMultiplier;
     }
 
     void SpawnAsteroid(float difficulty)
     {
-        float speedMultiplier = GetPhaseMultiplier(phaseSpeedMultipliers, currentPhase);
+        float speedMultiplier = GetPhaseMultiplier(phaseSpeedMultipliers, selectedLevel);
         float currentThrowSpeed = Mathf.Lerp(throwSpeed, maximumThrowSpeed, difficulty) * speedMultiplier;
         Vector3 playerVelocity = Vector3.ProjectOnPlane(playerRigidbody.linearVelocity, Vector3.up);
         Vector3 forward = Vector3.ProjectOnPlane(gracz.transform.forward, Vector3.up).normalized;
@@ -180,22 +225,16 @@ public class GameManager : MonoBehaviour
         return range.x >= 0f && range.y >= range.x;
     }
 
-    void UpdateAlertUI()
+    void UpdateAttackUI()
     {
         if (alertTextMesh == null)
         {
             return;
         }
 
-        int index = currentPhase - 1;
-        alertTextMesh.text = (phaseLabels != null && index < phaseLabels.Length && !string.IsNullOrEmpty(phaseLabels[index]))
-            ? phaseLabels[index]
-            : "ALERT: LEVEL " + currentPhase;
+        alertTextMesh.text = uberAttackActive ? "FAZA GNIEWU" : "FAZA SPOKOJU";
 
-        if (phaseColors != null && index < phaseColors.Length)
-        {
-            alertTextMesh.color = phaseColors[index];
-        }
+        alertTextMesh.color = uberAttackActive ? uberAttackColor : Color.green;
     }
 
     float GetPhaseMultiplier(float[] multipliers, int phase)
